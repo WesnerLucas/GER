@@ -1,0 +1,114 @@
+/**
+ * Utilidades compartidas: formato de fechas, búsqueda sin acentos, WhatsApp y notificaciones.
+ */
+
+export function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function normalizeText(str) {
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function formatIsoDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '—';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+export function calculateAge(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const today = new Date();
+  let age = today.getFullYear() - y;
+  const monthDiff = (today.getMonth() + 1) - m;
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) {
+    age--;
+  }
+  return age >= 0 && age < 130 ? age : null;
+}
+
+export function getTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function splitVisitadores(str) {
+  return String(str || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+export function getEstadoClass(estado) {
+  switch (estado) {
+    case 'Visitado': return 'badge-visitado';
+    case 'A visitar': return 'badge-avisitar';
+    case 'Visita no realizada': return 'badge-norealizada';
+    default: return 'badge-sinvisitar';
+  }
+}
+
+export function formatRoleLabel(rol) {
+  if (rol === 'admin') return 'Admin';
+  if (rol === 'visitador') return 'Visitador';
+  if (rol === 'visitante') return 'Autorizado';
+  return 'Acceso público';
+}
+
+export function buildWhatsAppUrl(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (!digits || digits.length < 7) return null;
+
+  if (digits.startsWith('540')) {
+    digits = '549' + digits.slice(3);
+  } else if (digits.startsWith('54') && !digits.startsWith('549') && digits.length === 12) {
+    digits = '549' + digits.slice(2);
+  } else if (digits.startsWith('0') && digits.length === 11) {
+    digits = '549' + digits.slice(1);
+  } else if (digits.length === 10) {
+    digits = '549' + digits;
+  }
+  return `https://wa.me/${digits}`;
+}
+
+export function buildTelUrl(phone) {
+  const cleaned = String(phone || '').replace(/[^\d+]/g, '');
+  return cleaned.length >= 7 ? `tel:${cleaned}` : null;
+}
+
+export function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 260);
+  }, 3600);
+}
+
+export function setLoading(visible, text = 'Sincronizando con Drive...') {
+  const overlay = document.getElementById('loading-overlay');
+  const label = document.getElementById('loading-text');
+  if (!overlay) return;
+  if (label) label.textContent = text;
+  overlay.classList.toggle('hidden', !visible);
+}
