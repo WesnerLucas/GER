@@ -26,7 +26,10 @@ export const state = {
   usuarios: [],
   syncedAt: '',
   currentView: 'resumen',
+  buscadorTab: 'persona',  // 'persona' | 'registros'
   selectedPersonaId: null,
+  selectedVisitIds: [],    // IDs de Historial_Visitas seleccionados para exportar (solo admin)
+  lastExportResult: null,  // { url, title, count }
   listadoFiltros: {
     texto: '',
     estado: 'TODOS',
@@ -34,6 +37,18 @@ export const state = {
     clasificacionGer: 'TODOS',
     visitador: 'TODOS',
     soloActivos: true
+  },
+  visitasFiltros: {
+    texto: '',
+    fechaVisitaDesde: '',
+    fechaVisitaHasta: '',
+    fechaIngresoDesde: '',
+    fechaIngresoHasta: '',
+    estado: 'TODOS',
+    visitador: 'TODOS',
+    clasificacionGer: 'TODOS',
+    categoria: 'TODAS',
+    registradoPor: 'TODOS'
   }
 };
 
@@ -77,12 +92,18 @@ export function setAppData(data) {
   state.historial = Array.isArray(data?.historial) ? data.historial : [];
   state.usuarios = Array.isArray(data?.usuarios) ? data.usuarios : [];
   state.syncedAt = data?.syncedAt || '';
+
+  // Limpiar IDs seleccionados que ya no existan en el historial
+  const validSet = new Set(state.historial.map(h => Number(h.idHistorial)));
+  state.selectedVisitIds = state.selectedVisitIds.filter(id => validSet.has(Number(id)));
 }
 
 export function resetToPublicState() {
   state.auth = null;
   setUserProfile(null);
   state.usuarios = [];
+  state.selectedVisitIds = [];
+  state.lastExportResult = null;
   state.listadoFiltros.soloActivos = true;
 }
 
@@ -92,6 +113,14 @@ export function getPersonaById(id) {
 
 export function getHistorialByPersona(idPersona) {
   return state.historial.filter(h => Number(h.idPersona) === Number(idPersona));
+}
+
+export function getVisitsCountByPersona(idPersona) {
+  let count = 0;
+  for (let i = 0; i < state.historial.length; i++) {
+    if (Number(state.historial[i].idPersona) === Number(idPersona)) count++;
+  }
+  return count;
 }
 
 export function getPendingUsersCount() {

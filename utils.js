@@ -1,5 +1,5 @@
 /**
- * Utilidades compartidas: formato de fechas, clasificación GER, búsqueda sin acentos, WhatsApp y notificaciones.
+ * Utilidades compartidas: formato de fechas, clasificación GER, exportación CSV, búsqueda sin acentos y notificaciones.
  */
 
 import { CONFIG } from './config.js';
@@ -73,6 +73,18 @@ export function formatIsoDate(iso) {
   return `${d}/${m}/${y}`;
 }
 
+export function extractIsoFromDisplayDate(str) {
+  const s = String(str || '').trim();
+  if (!s) return '';
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+  const dmyMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmyMatch) {
+    return `${dmyMatch[3]}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
+  }
+  return '';
+}
+
 export function calculateAge(iso) {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
   const [y, m, d] = iso.split('-').map(Number);
@@ -91,6 +103,49 @@ export function getTodayIso() {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function getMonthRangeIso(offsetMonths = 0) {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + offsetMonths, 1);
+  const last = new Date(now.getFullYear(), now.getMonth() + offsetMonths + 1, 0);
+  const fmt = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  return { start: fmt(first), end: fmt(last) };
+}
+
+export function getLastDaysRangeIso(days = 30) {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(end.getDate() - days);
+  const fmt = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  return { start: fmt(start), end: fmt(end) };
+}
+
+export function downloadCsv(filename, headers, rows) {
+  const sep = ';';
+  const escapeCell = (val) => {
+    const s = String(val ?? '').replace(/\r?\n/g, ' ');
+    if (s.includes(sep) || s.includes('"') || s.includes(',')) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+  const lines = [
+    headers.map(escapeCell).join(sep),
+    ...rows.map(r => r.map(escapeCell).join(sep))
+  ];
+  // BOM UTF-8 para que Excel muestre tildes y eñes correctamente
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 100);
 }
 
 export function splitVisitadores(str) {

@@ -6,9 +6,9 @@ import { state, isAdmin, setAppData } from './state.js';
 import { apiRequest } from './api.js';
 import { saveCredentials } from './auth.js';
 import { CONFIG } from './config.js';
-import { escapeHtml, formatRoleLabel, showToast, setLoading } from './utils.js';
+import { escapeHtml, formatRoleLabel, getMonthRangeIso, extractIsoFromDisplayDate, showToast, setLoading } from './utils.js';
 
-export function renderConfig(onDataChanged) {
+export function renderConfig(onDataChanged, onOpenExportReport = () => {}) {
   const container = document.getElementById('view-config');
   if (!container) return;
 
@@ -20,12 +20,33 @@ export function renderConfig(onDataChanged) {
   const pendientes = state.usuarios.filter(u => u.estadoCuenta === 'PENDIENTE');
   const gestionados = state.usuarios.filter(u => u.estadoCuenta !== 'PENDIENTE');
   const visNombres = state.visitadores.map(v => v.nombre);
+  const thisMonth = getMonthRangeIso(0);
+  const visitasEsteMes = state.historial.filter(h => {
+    const iso = h.fechaVisitaIso || extractIsoFromDisplayDate(h.fecha);
+    return iso && iso >= thisMonth.start && iso <= thisMonth.end;
+  });
 
   container.innerHTML = `
     <div class="section-header">
       <div>
-        <h2>Equipo, Permisos y Solicitudes</h2>
-        <p class="muted">Aprobá cuentas nuevas de visitadores, definí qué puede ver o editar cada uno y administrá el equipo sin tocar Drive.</p>
+        <h2>Panel de Administrador · Equipo e Informes</h2>
+        <p class="muted">Exportá informes mensuales, aprobá cuentas de visitadores y administrá permisos sin tocar Drive.</p>
+      </div>
+    </div>
+
+    <!-- ACCESO DIRECTO A INFORMES Y EXPORTACIÓN -->
+    <div class="card export-shortcut-card">
+      <div class="export-panel-top">
+        <div>
+          <h3 style="margin-bottom:0.2rem;">Informes mensuales y exportación a Hoja de Cálculo</h3>
+          <p class="muted small" style="margin:0;">
+            Visitas con fecha de este mes: <strong>${visitasEsteMes.length}</strong> · Total en historial: <strong>${state.historial.length}</strong>
+          </p>
+        </div>
+        <div class="export-btn-group">
+          <button type="button" id="btn-admin-export-mes" class="btn btn-primary btn-sm">Seleccionar visitas de este mes y exportar</button>
+          <button type="button" id="btn-admin-export-todo" class="btn btn-secondary btn-sm">Buscador completo de visitas</button>
+        </div>
       </div>
     </div>
 
@@ -189,6 +210,13 @@ export function renderConfig(onDataChanged) {
       </div>
     </div>
   `;
+
+  document.getElementById('btn-admin-export-mes')?.addEventListener('click', () => {
+    onOpenExportReport('thisMonth');
+  });
+  document.getElementById('btn-admin-export-todo')?.addEventListener('click', () => {
+    onOpenExportReport('all');
+  });
 
   // Ajustar casillas sugeridas al cambiar rol en el alta manual
   const rolSelect = document.getElementById('u-rol');

@@ -14,7 +14,7 @@ import { renderBuscador } from './ui-buscador.js';
 import { openPersonaModal } from './ui-persona.js';
 import { openAuthModal } from './ui-auth-modal.js';
 import { renderConfig } from './ui-config.js';
-import { formatRoleLabel, showToast, setLoading } from './utils.js';
+import { formatRoleLabel, getMonthRangeIso, extractIsoFromDisplayDate, showToast, setLoading } from './utils.js';
 
 function updateChrome() {
   const authed = isAuthenticated();
@@ -89,9 +89,13 @@ function renderCurrentView() {
       renderListado(
         (personaId) => {
           state.selectedPersonaId = personaId;
+          state.buscadorTab = 'persona';
           navigateTo('buscador');
         },
-        () => openPersonaModal(null, () => navigateTo('buscador'))
+        () => openPersonaModal(null, () => {
+          state.buscadorTab = 'persona';
+          navigateTo('buscador');
+        })
       );
       break;
 
@@ -104,7 +108,36 @@ function renderCurrentView() {
       break;
 
     case 'config':
-      renderConfig(() => renderCurrentView());
+      renderConfig(
+        () => renderCurrentView(),
+        (mode) => {
+          state.buscadorTab = 'registros';
+          state.visitasFiltros.texto = '';
+          state.visitasFiltros.fechaIngresoDesde = '';
+          state.visitasFiltros.fechaIngresoHasta = '';
+          state.visitasFiltros.estado = 'TODOS';
+          state.visitasFiltros.visitador = 'TODOS';
+          state.visitasFiltros.clasificacionGer = 'TODOS';
+          state.visitasFiltros.categoria = 'TODAS';
+          state.visitasFiltros.registradoPor = 'TODOS';
+
+          if (mode === 'thisMonth') {
+            const r = getMonthRangeIso(0);
+            state.visitasFiltros.fechaVisitaDesde = r.start;
+            state.visitasFiltros.fechaVisitaHasta = r.end;
+            state.selectedVisitIds = state.historial
+              .filter(h => {
+                const iso = h.fechaVisitaIso || extractIsoFromDisplayDate(h.fecha);
+                return iso && iso >= r.start && iso <= r.end;
+              })
+              .map(h => Number(h.idHistorial));
+          } else {
+            state.visitasFiltros.fechaVisitaDesde = '';
+            state.visitasFiltros.fechaVisitaHasta = '';
+          }
+          navigateTo('buscador');
+        }
+      );
       break;
   }
 }

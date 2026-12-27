@@ -3,7 +3,7 @@
  */
 
 import { CONFIG } from './config.js';
-import { state, isAdmin, can } from './state.js';
+import { state, isAdmin, can, getVisitsCountByPersona } from './state.js';
 import {
   escapeHtml,
   normalizeText,
@@ -149,6 +149,7 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
             <div class="person-meta">
               <span class="tag-cat">${escapeHtml(p.categoria)}</span>
               <span class="ger-pill ${getGerClass(p.clasificacionGer)}">${escapeHtml(formatGerLabel(p.clasificacionGer))}</span>
+              ${(() => { const vc = getVisitsCountByPersona(p.id); return vc > 0 ? `<span class="tag-visits">${vc} ${vc === 1 ? 'visita' : 'visitas'}</span>` : ''; })()}
               ${!p.activo ? '<span class="tag-archived">Archivado</span>' : ''}
               ${p.visitador ? `<span>· Visitador: <strong>${escapeHtml(p.visitador)}</strong></span>` : ''}
             </div>
