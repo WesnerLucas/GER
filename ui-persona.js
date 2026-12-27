@@ -1,11 +1,17 @@
 /**
- * Modal de alta y edición completa de datos de una persona.
+ * Modal de alta y edición completa de datos de una persona (incluye Clasificación GER).
  */
 
 import { CONFIG } from './config.js';
 import { setAppData, state } from './state.js';
 import { apiRequest } from './api.js';
-import { escapeHtml, showToast, setLoading } from './utils.js';
+import {
+  escapeHtml,
+  CLASIFICACIONES_GER_INFO,
+  getClasificacionesGer,
+  showToast,
+  setLoading
+} from './utils.js';
 
 export function openPersonaModal(persona = null, onSaved = () => {}) {
   const modal = document.getElementById('modal-overlay');
@@ -13,6 +19,11 @@ export function openPersonaModal(persona = null, onSaved = () => {}) {
   if (!modal || !content) return;
 
   const isEdit = Boolean(persona);
+  const clasificacionesGer = getClasificacionesGer();
+  const descMap = {};
+  CLASIFICACIONES_GER_INFO.forEach(item => { descMap[item.value] = item.desc; });
+
+  const currentGer = persona?.clasificacionGer || '';
 
   content.innerHTML = `
     <div class="modal-header">
@@ -58,6 +69,17 @@ export function openPersonaModal(persona = null, onSaved = () => {}) {
       </div>
 
       <div class="field">
+        <label for="p-ger">Clasificación GER</label>
+        <select id="p-ger">
+          <option value="" ${!currentGer ? 'selected' : ''}>Sin clasificar</option>
+          ${clasificacionesGer.map(cg => `
+            <option value="${escapeHtml(cg)}" ${currentGer === cg ? 'selected' : ''}>${escapeHtml(cg)}</option>
+          `).join('')}
+        </select>
+        <small id="p-ger-help" class="muted">${escapeHtml(descMap[currentGer] || 'Seleccioná una clasificación GER según las categorías del sistema ACMS.')}</small>
+      </div>
+
+      <div class="field">
         <label for="p-direccion">Dirección</label>
         <input id="p-direccion" type="text" placeholder="Calle, barrio, referencia..." value="${escapeHtml(persona?.direccion || '')}">
       </div>
@@ -75,12 +97,20 @@ export function openPersonaModal(persona = null, onSaved = () => {}) {
   document.getElementById('btn-close-modal')?.addEventListener('click', close);
   document.getElementById('btn-cancel-modal')?.addEventListener('click', close);
 
+  document.getElementById('p-ger')?.addEventListener('change', (e) => {
+    const help = document.getElementById('p-ger-help');
+    if (help) {
+      help.textContent = descMap[e.target.value] || 'Seleccioná una clasificación GER según las categorías del sistema ACMS.';
+    }
+  });
+
   document.getElementById('form-persona')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = {
       id: persona ? persona.id : null,
       nombre: document.getElementById('p-nombre').value.trim(),
       categoria: document.getElementById('p-categoria').value,
+      clasificacionGer: document.getElementById('p-ger').value,
       nacimiento: document.getElementById('p-nacimiento').value,
       bautismo: document.getElementById('p-bautismo').value,
       celular: document.getElementById('p-celular').value.trim(),

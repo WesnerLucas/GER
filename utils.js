@@ -1,6 +1,54 @@
 /**
- * Utilidades compartidas: formato de fechas, búsqueda sin acentos, WhatsApp y notificaciones.
+ * Utilidades compartidas: formato de fechas, clasificación GER, búsqueda sin acentos, WhatsApp y notificaciones.
  */
+
+import { CONFIG } from './config.js';
+
+export const CLASIFICACIONES_GER_INFO = [
+  {
+    value: 'Regular frecuente',
+    desc: 'Miembros que asisten con regularidad (incluyendo participación en línea y recién bautizados en los últimos 12 meses).'
+  },
+  {
+    value: 'Regular no frecuente',
+    desc: 'Miembros que asisten ocasionalmente o tienen movilidad reducida / necesidades especiales.'
+  },
+  {
+    value: 'A transferir / Asiste en otra iglesia adventista',
+    desc: 'Quienes asisten a otra congregación adventista o están en proceso de traslado.'
+  },
+  {
+    value: 'A rescatar',
+    desc: 'Miembros con quienes se trabaja activamente para reconectar mediante visitas, eventos o proyectos.'
+  },
+  {
+    value: 'Desaparecidos / Paradero desconocido',
+    desc: 'Quienes no logran identificarse o con quienes ya no hay contacto.'
+  }
+];
+
+export function getClasificacionesGer() {
+  if (Array.isArray(CONFIG.CLASIFICACIONES_GER) && CONFIG.CLASIFICACIONES_GER.length > 0) {
+    return CONFIG.CLASIFICACIONES_GER;
+  }
+  return CLASIFICACIONES_GER_INFO.map(c => c.value);
+}
+
+export function formatGerLabel(clasificacion) {
+  const s = String(clasificacion || '').trim();
+  return s || 'Sin clasificar';
+}
+
+export function getGerClass(clasificacion) {
+  switch (String(clasificacion || '').trim()) {
+    case 'Regular frecuente': return 'ger-frecuente';
+    case 'Regular no frecuente': return 'ger-nofrecuente';
+    case 'A transferir / Asiste en otra iglesia adventista': return 'ger-transferir';
+    case 'A rescatar': return 'ger-rescatar';
+    case 'Desaparecidos / Paradero desconocido': return 'ger-desaparecidos';
+    default: return 'ger-sinclasificar';
+  }
+}
 
 export function escapeHtml(str) {
   return String(str ?? '')

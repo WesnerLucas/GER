@@ -1054,3 +1054,19 @@ input:focus, select:focus, textarea:focus {
     font-size: 0.8rem;
   }
 }
+/* Etiquetas de Clasificación GER */
+.ger-pill {
+  display: inline-block;
+  padding: 0.16rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ger-frecuente { background: #dbeafe; color: #1d4ed8; }
+.ger-nofrecuente { background: #e0f2fe; color: #0369a1; }
+.ger-transferir { background: #f3e8ff; color: #7e22ce; }
+.ger-rescatar { background: #ffedd5; color: #c2410c; }
+.ger-desaparecidos { background: #fce7f3; color: #be185d; }
+.ger-sinclasificar { background: #f1f5f9; color: #64748b; }

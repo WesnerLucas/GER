@@ -76,6 +76,7 @@ function renderCurrentView() {
         (filtros) => {
           state.listadoFiltros.estado = filtros.estado || 'TODOS';
           state.listadoFiltros.visitador = filtros.visitador || 'TODOS';
+          state.listadoFiltros.clasificacionGer = filtros.clasificacionGer || 'TODOS';
           state.listadoFiltros.texto = '';
           navigateTo('listado');
         },

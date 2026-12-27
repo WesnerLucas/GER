@@ -1,10 +1,18 @@
 /**
- * Vista 2: Listado general con filtros combinados por estado, categoría, visitador y búsqueda.
+ * Vista 2: Listado general con filtros combinados por estado, categoría, clasificación GER, visitador y búsqueda.
  */
 
 import { CONFIG } from './config.js';
 import { state, isAdmin, can } from './state.js';
-import { escapeHtml, normalizeText, getEstadoClass, splitVisitadores } from './utils.js';
+import {
+  escapeHtml,
+  normalizeText,
+  getEstadoClass,
+  getClasificacionesGer,
+  formatGerLabel,
+  getGerClass,
+  splitVisitadores
+} from './utils.js';
 
 export function renderListado(onSelectPersona, onOpenNewPersona) {
   const container = document.getElementById('view-listado');
@@ -12,6 +20,7 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
 
   const f = state.listadoFiltros;
   const showContact = can('verContacto');
+  const clasificacionesGer = getClasificacionesGer();
 
   const visitadorSet = new Set(state.visitadores.map(v => v.nombre));
   state.personas.forEach(p => splitVisitadores(p.visitador).forEach(v => visitadorSet.add(v)));
@@ -46,6 +55,17 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
         </div>
 
         <div class="field">
+          <label for="filtro-ger">Clasificación GER</label>
+          <select id="filtro-ger">
+            <option value="TODOS" ${f.clasificacionGer === 'TODOS' ? 'selected' : ''}>Todas las clasificaciones</option>
+            <option value="SIN_CLASIFICAR" ${f.clasificacionGer === 'SIN_CLASIFICAR' ? 'selected' : ''}>Sin clasificar</option>
+            ${clasificacionesGer.map(cg => `
+              <option value="${escapeHtml(cg)}" ${f.clasificacionGer === cg ? 'selected' : ''}>${escapeHtml(cg)}</option>
+            `).join('')}
+          </select>
+        </div>
+
+        <div class="field">
           <label for="filtro-categoria">Categoría</label>
           <select id="filtro-categoria">
             <option value="TODAS" ${f.categoria === 'TODAS' ? 'selected' : ''}>Todas</option>
@@ -71,7 +91,7 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
         ${isAdmin() ? `
           <label class="checkbox-inline">
             <input type="checkbox" id="filtro-solo-activos" ${f.soloActivos ? 'checked' : ''}>
-            Mostrar solo registros activos
+            Ocultar registros archivados
           </label>
         ` : '<span></span>'}
         <button type="button" id="btn-limpiar-filtros" class="btn btn-ghost btn-sm">Limpiar filtros</button>
@@ -88,6 +108,12 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
       if (f.estado !== 'TODOS' && p.estadoVisita !== f.estado) return false;
       if (f.categoria !== 'TODAS' && p.categoria !== f.categoria) return false;
 
+      if (f.clasificacionGer === 'SIN_CLASIFICAR') {
+        if (p.clasificacionGer) return false;
+      } else if (f.clasificacionGer !== 'TODOS') {
+        if (p.clasificacionGer !== f.clasificacionGer) return false;
+      }
+
       if (f.visitador === 'SIN_ASIGNAR') {
         if (p.visitador) return false;
       } else if (f.visitador !== 'TODOS') {
@@ -96,7 +122,7 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
       }
 
       if (q) {
-        const haystack = normalizeText(`${p.nombre} ${p.direccion} ${p.celular} ${p.visitador}`);
+        const haystack = normalizeText(`${p.nombre} ${p.direccion} ${p.celular} ${p.visitador} ${p.clasificacionGer || ''}`);
         if (!haystack.includes(q)) return false;
       }
       return true;
@@ -122,6 +148,7 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
             <strong class="person-name">${escapeHtml(p.nombre)}</strong>
             <div class="person-meta">
               <span class="tag-cat">${escapeHtml(p.categoria)}</span>
+              <span class="ger-pill ${getGerClass(p.clasificacionGer)}">${escapeHtml(formatGerLabel(p.clasificacionGer))}</span>
               ${!p.activo ? '<span class="tag-archived">Archivado</span>' : ''}
               ${p.visitador ? `<span>· Visitador: <strong>${escapeHtml(p.visitador)}</strong></span>` : ''}
             </div>
@@ -152,6 +179,10 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
     f.estado = e.target.value;
     paintList();
   });
+  document.getElementById('filtro-ger')?.addEventListener('change', (e) => {
+    f.clasificacionGer = e.target.value;
+    paintList();
+  });
   document.getElementById('filtro-categoria')?.addEventListener('change', (e) => {
     f.categoria = e.target.value;
     paintList();
@@ -168,6 +199,7 @@ export function renderListado(onSelectPersona, onOpenNewPersona) {
     f.texto = '';
     f.estado = 'TODOS';
     f.categoria = 'TODAS';
+    f.clasificacionGer = 'TODOS';
     f.visitador = 'TODOS';
     f.soloActivos = true;
     renderListado(onSelectPersona, onOpenNewPersona);

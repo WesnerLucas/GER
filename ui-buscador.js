@@ -1,5 +1,5 @@
 /**
- * Vista 3: Buscador por nombre, ficha detallada según permisos, registro de visitas e historial.
+ * Vista 3: Buscador por nombre, ficha detallada según permisos, clasificación GER, registro de visitas e historial.
  */
 
 import { CONFIG } from './config.js';
@@ -13,6 +13,9 @@ import {
   getTodayIso,
   splitVisitadores,
   getEstadoClass,
+  getClasificacionesGer,
+  formatGerLabel,
+  getGerClass,
   buildWhatsAppUrl,
   buildTelUrl,
   showToast,
@@ -29,7 +32,7 @@ export function renderBuscador(onEditPersona, onDataChanged, onOpenAuthModal) {
     <div class="section-header">
       <div>
         <h2>Buscador y Visitas</h2>
-        <p class="muted">Buscá por nombre o apellido para ver el estado${can('registrarVisitas') ? ', registrar visitas y consultar historial' : ' y el historial de visitas'}.</p>
+        <p class="muted">Buscá por nombre o apellido para ver el estado${can('registrarVisitas') ? ', actualizar la clasificación GER, registrar visitas y consultar historial' : ', clasificación GER e historial de visitas'}.</p>
       </div>
     </div>
 
@@ -71,7 +74,7 @@ export function renderBuscador(onEditPersona, onDataChanged, onOpenAuthModal) {
       <button type="button" class="search-item" data-id="${p.id}">
         <div>
           <strong>${escapeHtml(p.nombre)}</strong>
-          <small class="muted">${escapeHtml(p.categoria)}${!p.activo ? ' · Archivado' : ''}</small>
+          <small class="muted">${escapeHtml(p.categoria)} · ${escapeHtml(formatGerLabel(p.clasificacionGer))}${!p.activo ? ' · Archivado' : ''}</small>
         </div>
         <span class="badge ${getEstadoClass(p.estadoVisita)}">${escapeHtml(p.estadoVisita)}</span>
       </button>
@@ -115,13 +118,13 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
   const canObs = can('verObservaciones');
   const canRegVis = can('registrarVisitas');
   const canEditPer = can('editarPersonas');
+  const clasificacionesGer = getClasificacionesGer();
 
   const age = canContacto ? calculateAge(p.nacimiento) : null;
   const waUrl = canContacto ? buildWhatsAppUrl(p.celular) : null;
   const telUrl = canContacto ? buildTelUrl(p.celular) : null;
   const historial = getHistorialByPersona(p.id);
 
-  // Visitadores seleccionables: activos + actuales en esta persona + visitador asociado al usuario conectado
   const currentVis = splitVisitadores(p.visitador);
   const myVis = state.user?.visitadorAsociado || '';
   const visOptionsSet = new Set(state.visitadores.filter(v => v.activo).map(v => v.nombre));
@@ -129,7 +132,6 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
   if (myVis) visOptionsSet.add(myVis);
   const visOptions = Array.from(visOptionsSet).sort((a, b) => a.localeCompare(b, 'es'));
 
-  // Si la persona no tiene visitador asignado y el usuario logueado tiene visitador asociado, lo premarcamos
   const preselectedVis = currentVis.length > 0 ? currentVis : (myVis ? [myVis] : []);
 
   detailEl.innerHTML = `
@@ -139,6 +141,7 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
           <div class="detail-badges">
             <span class="tag-cat">${escapeHtml(p.categoria)}</span>
             <span class="badge ${getEstadoClass(p.estadoVisita)}">${escapeHtml(p.estadoVisita)}</span>
+            <span class="ger-pill ${getGerClass(p.clasificacionGer)}">${escapeHtml(formatGerLabel(p.clasificacionGer))}</span>
             ${!p.activo ? '<span class="tag-archived">Archivado</span>' : ''}
           </div>
           <h3>${escapeHtml(p.nombre)}</h3>
@@ -154,6 +157,14 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
 
       ${canContacto ? `
         <div class="info-grid">
+          <div class="info-item">
+            <span class="info-label">Clasificación GER</span>
+            <strong>${escapeHtml(formatGerLabel(p.clasificacionGer))}</strong>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Visitador(es) actual(es)</span>
+            <strong>${p.visitador ? escapeHtml(p.visitador) : 'Sin asignar'}</strong>
+          </div>
           <div class="info-item">
             <span class="info-label">Dirección</span>
             <strong>${p.direccion ? escapeHtml(p.direccion) : '—'}</strong>
@@ -178,13 +189,13 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
             <span class="info-label">Fecha de bautismo</span>
             <strong>${formatIsoDate(p.bautismo)}</strong>
           </div>
-          <div class="info-item">
-            <span class="info-label">Visitador(es) actual(es)</span>
-            <strong>${p.visitador ? escapeHtml(p.visitador) : 'Sin asignar'}</strong>
-          </div>
         </div>
       ` : `
         <div class="info-grid">
+          <div class="info-item">
+            <span class="info-label">Clasificación GER</span>
+            <strong>${escapeHtml(formatGerLabel(p.clasificacionGer))}</strong>
+          </div>
           <div class="info-item">
             <span class="info-label">Visitador(es) actual(es)</span>
             <strong>${p.visitador ? escapeHtml(p.visitador) : 'Sin asignar'}</strong>
@@ -216,6 +227,16 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
             <select id="visita-estado" required>
               ${CONFIG.ESTADOS_VISITA.map(est => `
                 <option value="${escapeHtml(est)}" ${p.estadoVisita === est ? 'selected' : ''}>${escapeHtml(est)}</option>
+              `).join('')}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="visita-ger">Clasificación GER</label>
+            <select id="visita-ger">
+              <option value="" ${!p.clasificacionGer ? 'selected' : ''}>Sin clasificar</option>
+              ${clasificacionesGer.map(cg => `
+                <option value="${escapeHtml(cg)}" ${p.clasificacionGer === cg ? 'selected' : ''}>${escapeHtml(cg)}</option>
               `).join('')}
             </select>
           </div>
@@ -295,7 +316,7 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
       const nextState = !p.activo;
       const msg = nextState
         ? `¿Reactivar a ${p.nombre}?`
-        : `¿Archivar a ${p.nombre}? Dejará de figurar entre los activos pero sus datos no se borrarán.`;
+        : `¿Archivar a ${p.nombre}? Dejará de figurar en el listado pero sus datos no se borrarán.`;
       if (!confirm(msg)) return;
 
       setLoading(true, 'Actualizando registro...');
@@ -322,6 +343,7 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
     document.getElementById('form-visita')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const estadoVisita = document.getElementById('visita-estado').value;
+      const clasificacionGer = document.getElementById('visita-ger').value;
       const fechaVisita = document.getElementById('visita-fecha').value;
       const observacion = document.getElementById('visita-obs').value.trim();
       const visitadores = Array.from(
@@ -333,6 +355,7 @@ function renderSelectedDetail(onEditPersona, onDataChanged, onOpenAuthModal) {
         const res = await apiRequest('recordVisit', {
           idPersona: p.id,
           estadoVisita,
+          clasificacionGer,
           fechaVisita,
           visitadores,
           observacion

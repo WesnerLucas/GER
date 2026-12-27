@@ -1,34 +1,54 @@
 /**
- * Vista 1: Resumen estadístico interactivo.
+ * Vista 1: Resumen estadístico interactivo (Estados de visita y Clasificación GER).
  */
 
 import { CONFIG } from './config.js';
 import { state, isAdmin, isAuthenticated, can, getPendingUsersCount } from './state.js';
-import { escapeHtml, getEstadoClass, splitVisitadores } from './utils.js';
+import {
+  escapeHtml,
+  getEstadoClass,
+  getClasificacionesGer,
+  getGerClass,
+  splitVisitadores
+} from './utils.js';
 
 export function renderResumen(onNavigateToFilter, onOpenAuthModal, onGoToEquipo) {
   const container = document.getElementById('view-resumen');
   if (!container) return;
 
-  const activas = state.personas.filter(p => p.activo);
-  const total = activas.length;
-  const miembros = activas.filter(p => p.categoria === 'Miembro').length;
-  const noListados = activas.filter(p => p.categoria === 'No listado').length;
+  const listadas = state.personas.filter(p => p.activo);
+  const total = listadas.length;
+  const miembros = listadas.filter(p => p.categoria === 'Miembro').length;
+  const noListados = listadas.filter(p => p.categoria === 'No listado').length;
   const archivados = state.personas.length - total;
   const pendingUsers = isAdmin() ? getPendingUsersCount() : 0;
 
   const countsByEstado = {};
   CONFIG.ESTADOS_VISITA.forEach(e => { countsByEstado[e] = 0; });
-  activas.forEach(p => {
+  listadas.forEach(p => {
     countsByEstado[p.estadoVisita] = (countsByEstado[p.estadoVisita] || 0) + 1;
   });
 
-  const conCelular = activas.filter(p => p.celular).length;
-  const conDireccion = activas.filter(p => p.direccion).length;
-  const conCorreo = activas.filter(p => p.correo).length;
+  // Conteo por Clasificación GER
+  const clasificacionesGer = getClasificacionesGer();
+  const countsByGer = {};
+  clasificacionesGer.forEach(c => { countsByGer[c] = 0; });
+  let sinClasificarGer = 0;
+  listadas.forEach(p => {
+    const cg = String(p.clasificacionGer || '').trim();
+    if (cg && countsByGer[cg] !== undefined) {
+      countsByGer[cg]++;
+    } else {
+      sinClasificarGer++;
+    }
+  });
+
+  const conCelular = listadas.filter(p => p.celular).length;
+  const conDireccion = listadas.filter(p => p.direccion).length;
+  const conCorreo = listadas.filter(p => p.correo).length;
 
   const visitadorMap = {};
-  activas.forEach(p => {
+  listadas.forEach(p => {
     if (p.estadoVisita !== 'Visitado') return;
     splitVisitadores(p.visitador).forEach(v => {
       visitadorMap[v] = (visitadorMap[v] || 0) + 1;
@@ -60,7 +80,7 @@ export function renderResumen(onNavigateToFilter, onOpenAuthModal, onGoToEquipo)
       <div class="alert-banner alert-info">
         <div>
           <strong>Modo consulta pública</strong>
-          <p class="small" style="margin:0.15rem 0 0;">Podés consultar estados de visita y visitadores. Los teléfonos, direcciones, fechas y observaciones están protegidos.</p>
+          <p class="small" style="margin:0.15rem 0 0;">Podés consultar estados de visita, clasificación GER y visitadores. Los teléfonos, direcciones, fechas y observaciones están protegidos.</p>
         </div>
         <button type="button" id="btn-banner-login" class="btn btn-primary btn-sm">Ingresar / Registrarme</button>
       </div>
@@ -68,7 +88,7 @@ export function renderResumen(onNavigateToFilter, onOpenAuthModal, onGoToEquipo)
 
     <div class="stats-grid">
       <button type="button" class="stat-card stat-clickable" data-filter-estado="TODOS">
-        <span class="stat-label">Personas activas</span>
+        <span class="stat-label">Personas listadas</span>
         <strong class="stat-value">${total}</strong>
         <span class="stat-sub">${miembros} miembros · ${noListados} no listados${isAdmin() && archivados ? ` · ${archivados} arch.` : ''}</span>
       </button>
@@ -85,6 +105,25 @@ export function renderResumen(onNavigateToFilter, onOpenAuthModal, onGoToEquipo)
           </button>
         `;
       }).join('')}
+    </div>
+
+    <div class="card">
+      <h3>Clasificación GER (ACMS)</h3>
+      <div class="metric-list">
+        ${clasificacionesGer.map(cat => {
+          const cant = countsByGer[cat] || 0;
+          return `
+            <button type="button" class="metric-row metric-row-btn" data-filter-ger="${escapeHtml(cat)}">
+              <span class="ger-pill ${getGerClass(cat)}">${escapeHtml(cat)}</span>
+              <strong>${cant} (${pct(cant)}%)</strong>
+            </button>
+          `;
+        }).join('')}
+        <button type="button" class="metric-row metric-row-btn" data-filter-ger="SIN_CLASIFICAR">
+          <span class="ger-pill ger-sinclasificar">Sin clasificar</span>
+          <strong>${sinClasificarGer} (${pct(sinClasificarGer)}%)</strong>
+        </button>
+      </div>
     </div>
 
     <div class="two-col-grid">
@@ -141,13 +180,31 @@ export function renderResumen(onNavigateToFilter, onOpenAuthModal, onGoToEquipo)
 
   container.querySelectorAll('[data-filter-estado]').forEach(btn => {
     btn.addEventListener('click', () => {
-      onNavigateToFilter({ estado: btn.dataset.filterEstado, visitador: 'TODOS' });
+      onNavigateToFilter({
+        estado: btn.dataset.filterEstado,
+        visitador: 'TODOS',
+        clasificacionGer: 'TODOS'
+      });
+    });
+  });
+
+  container.querySelectorAll('[data-filter-ger]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      onNavigateToFilter({
+        estado: 'TODOS',
+        visitador: 'TODOS',
+        clasificacionGer: btn.dataset.filterGer
+      });
     });
   });
 
   container.querySelectorAll('[data-filter-visitador]').forEach(btn => {
     btn.addEventListener('click', () => {
-      onNavigateToFilter({ estado: 'Visitado', visitador: btn.dataset.filterVisitador });
+      onNavigateToFilter({
+        estado: 'Visitado',
+        visitador: btn.dataset.filterVisitador,
+        clasificacionGer: 'TODOS'
+      });
     });
   });
 }

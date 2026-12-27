@@ -31,6 +31,7 @@ export const state = {
     texto: '',
     estado: 'TODOS',
     categoria: 'TODAS',
+    clasificacionGer: 'TODOS',
     visitador: 'TODOS',
     soloActivos: true
   }
